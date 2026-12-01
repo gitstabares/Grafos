@@ -1,0 +1,10 @@
+Edificios, unidades, vegetación y rocas: Tiny Swords (Free Pack), de Pixel Frog.
+Se usaron recortes estáticos del paquete aportado para el proyecto.
+https://pixelfrog-assets.itch.io/tiny-swords
+
+Música: Space Echo, distribuida en OpenGameArt bajo CC0.
+https://opengameart.org/content/space-echo
+
+Sonido de interfaz y fuente: Space Shooter Redux, de Kenney, bajo CC0.
+https://opengameart.org/content/space-shooter-redux
+Véase LICENCIA-Kenney.txt.

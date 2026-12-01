@@ -1,0 +1,67 @@
+# Río Bastión
+
+Juego de estrategia en tiempo real para un jugador, basado en *La derrota del dictador General P. Tardo*. El convoy navega por los ríos que separan las montañas. Desde el cuartel general (CG) puedes enviar tropas a las bases de altura para interceptarlo. Ganas si destruyes el convoy o si ninguna máquina alcanza la salida en cinco minutos de simulación.
+
+## Ejecutar
+
+Con Python 3.13 y [uv](https://docs.astral.sh/uv/), desde la raíz del repositorio:
+
+```sh
+uv sync
+uv run grafos
+```
+
+También puedes instalar el proyecto en un entorno virtual de Python 3.13 con `python -m pip install .` y ejecutar `grafos`. La ventana arranca con el tamaño que informa `pyautogui.size()`. En entornos sin acceso al escritorio se utiliza el tamaño comunicado por SDL. El selector de archivos usa Tk cuando está disponible y permite introducir la ruta en el propio juego como alternativa.
+
+## Jugar una partida
+
+1. Elige **Nueva partida** para generar una cuenca, o **Cargar JSON** para abrir un escenario o continuar un guardado. En **Opciones** puedes ajustar los tres controles de volumen, la resolución y el modo de ventana. **Cómo jugar** abre el tutorial.
+2. Durante la preparación pulsa las casas de las montañas para colocar o retirar entre una y cinco bases. El CG es fijo. Puedes aplicar la distribución recomendada y modificarla. Activa **Árbol y vigilancia** para ver el árbol en dorado y los tramos vigilados en turquesa. Pulsa **Iniciar defensa** cuando estés listo.
+3. Compra soldados en el CG. Selecciona uno o varios por su número, pulsa una base como destino y elige **A pie**, **Moto** o **Vuelo**. Para recoger soldados de otra base, púlsala y elige **Usar destino como origen** antes de seleccionar los pasajeros y su nuevo destino. Cada base admite tres soldados entre presentes y plazas reservadas.
+4. Los soldados atacan automáticamente al llegar. Las barras sobre los puentes indican su resistencia. Pulsa una barra para consultar su valor y solicitar una reparación. Mantén personal libre en el CG para las obras. Los iconos sobre cada base indican la especialidad y el número de efectivos presentes.
+5. Usa **Pausa**, **0.5×**, **1×** o **2×** para regular el reloj. Espacio alterna entre pausa y 1×. Puedes guardar en JSON durante la preparación o el combate. Volver al menú suspende el reloj y **Continuar partida** retoma la sesión.
+
+## Mecánicas y responsabilidades
+
+| Mecánica | Entidades y reglas |
+|---|---|
+| Geografía procedural | `Terreno` genera las confluencias, cauces y polígonos montañosos con una semilla. Los puestos son puntos interiores de cada polígono. `Mapa` dibuja terrazas y vegetación sobre esas mismas coordenadas. |
+| Dos redes superpuestas | `Escenario` construye el grafo elevado (GE) de las tropas y el fluvial (GM) del convoy. `Grafo` conserva por vértice sus datos y un diccionario de vecinos. Los dos sentidos de cada conexión comparten el mismo objeto. |
+| Preparación | `Grafo.arbol` aplica Prim al componente del CG con el tiempo a pie. Desempata por identificadores de los extremos. `Escenario.recomendar` prioriza la longitud de río recién cubierta dividida por `1 + distancia_en_árbol / referencia`. En empate gana la menor distancia y luego el identificador. El radio de vigilancia se mide hasta el punto medio del corredor. |
+| Transporte terrestre | `Partida`, `Base`, `Soldado` y `Traslado` validan disponibilidad, ruta y plazas antes de partir. Dijkstra usa tiempos del medio elegido. A pie viaja una persona y en moto hasta dos. Ambos medios son gratuitos. Los viajeros no atacan. |
+| Puentes | Los caminos de una misma montaña son permanentes. Entre montañas se cruza por un `Puente`. Cada moto que termina un cruce consume un punto de los tres iniciales. Los cruces ya comenzados terminan. En el siguiente vértice se busca otra ruta o se espera la reapertura. |
+| Reconstrucción | `Partida` asigna dos soldados libres del CG al puente caído y los retiene durante 12 segundos. Se puede ordenar la obra desde su barra. Si se deja pendiente, la cuadrilla se asigna automáticamente en cuanto hay personal. Se recupera la resistencia máxima. |
+| Transporte aéreo | `Helicoptero` gestiona dos operaciones simultáneas y cuatro usos totales. Cada operación cuesta 90 créditos y lleva hasta cuatro soldados a velocidad constante. El excedente vuela a la torre con plazas más próxima al punto de descarga, desempatando por identificador, y vuelve al CG si se agotan las plazas. Los tramos adicionales pertenecen al mismo vuelo. |
+| Combate y economía | `Soldado` ataca desde una base con alcance multiplicado por `1 + beta × altura`. Infantería y francotirador eligen al enemigo de menor vida y desempatan por ID. El artillero alcanza a toda la formación. Cada `SoldadoEnemigo` tiene vida y recompensa individuales. El presupuesto inicial es de 1800 créditos. |
+| Convoy reactivo | `Convoy` compromete un corredor por decisión. `Partida` estima el daño por segundo en inicio, mitad y final. Dijkstra minimiza el tiempo más `alpha × daño potencial`. Al llegar a una intersección evita el retroceso inmediato cuando hay otra ruta. |
+| Reloj y desenlace | `GameManager` traduce el tiempo real a pasos de 0,1 s para `Partida`. El recorrido más rápido sin defensa dura unos 284 s a 1×. Si coinciden eventos se resuelven primero los ataques, después la llegada y por último el límite de 300 s. |
+| Interfaz y persistencia | `GameManager`, `Mapa` y `Atlas` controlan menús, sonido, escala, selección y capas. `archivo` reconstruye el dominio desde un escenario o un historial de órdenes. La simulación y sus algoritmos se pueden ejecutar sin importar Pygame. |
+
+| Especialidad | Compra | Daño | Alcance base | Intervalo |
+|---|---:|---:|---:|---:|
+| Infantería | 100 | 10 | 5 | 1 s |
+| Francotirador | 300 | 50 | 20 | 2 s |
+| Artillero | 500 | 100 | 15 | 5 s |
+
+| Enemigo | Vida | Recompensa |
+|---|---:|---:|
+| Tanque | 200 | 150 |
+| Camión | 100 | 100 |
+| Robot | 50 | 50 |
+
+## Escenarios y guardados JSON
+
+Abre [Estuario](scenarios/estuario.json) para jugar con seis montañas y 18 máquinas, o [Delta](scenarios/delta.json) para jugar con doce montañas y 27 máquinas. Cada archivo contiene la versión, el terreno (semilla, dimensiones, GE, GM, CG, entrada y salida), la tabla de unidades, las cantidades del convoy y los parámetros de las reglas. Las coordenadas se expresan en unidades de mundo y los tiempos en segundos lógicos. La geometría guardada se valida contra la semilla para que el dibujo y las rutas coincidan.
+
+Un guardado contiene el escenario completo, el paso de reloj, la velocidad y las órdenes aceptadas con su instante. Al cargarlo se reproducen las órdenes hasta ese paso, incluidos viajes, reservas, obras y daños. Los ajustes de sonido y pantalla pertenecen a la sesión. Para cambiar el límite predeterminado de bases de las partidas nuevas, edita `MAX_BASES` en [entidades.py](src/grafos/entidades.py). Los escenarios guardados conservan su propio `reglas.max_bases`.
+
+Los iconos estáticos proceden de Tiny Swords. La fuente, la música y el efecto se cargan desde archivos distribuidos con el juego. Véanse los [créditos](src/grafos/assets/CREDITOS.txt).
+
+## Pruebas
+
+```sh
+uv run python -m compileall -q src tests
+uv run python -m unittest discover -s tests -v
+```
+
+La suite comprueba rutas mínimas, despliegue, geometría, cruces simultáneos, reparaciones, plazas, redistribución aérea, combate, desenlaces y guardado en vuelo. La prueba de interfaz envía eventos de ratón a Pygame con los controladores de vídeo y audio de prueba de SDL.

@@ -9,6 +9,7 @@ TROPAS = {
 }
 MAQUINAS = {"tanque": (200, 150), "camion": (100, 100), "robot": (50, 50)}
 MAX_BASES = 5
+PASOS_POR_SEGUNDO = 10
 
 
 @dataclass(frozen=True)
@@ -100,10 +101,51 @@ class Convoy:
     unidades: list
     actual: str
     vida_maxima: int
+    credito_dano: int = field(init=False)
+    recorrido: list = field(init=False)
     anterior: str | None = None
     siguiente: str | None = None
     progreso: float = 0
     ruta: list = field(default_factory=list)
+
+    def __post_init__(self):
+        """Start at the river entrance with five seconds of burst tolerance."""
+        self.recorrido = [self.actual]
+        self.credito_dano = 5 * PASOS_POR_SEGUNDO * self.vida_maxima
+
+    def avanzar_blindaje(self):
+        """Restore one simulation tick of damage capacity, up to one minute."""
+        self.credito_dano = min(
+            60 * PASOS_POR_SEGUNDO * self.vida_maxima,
+            self.credito_dano + self.vida_maxima,
+        )
+
+    def recibir(self, blancos, dano, reglas):
+        """Apply a volley and return the machines destroyed by this hit.
+
+        Args:
+            blancos: Living targets in stable priority order.
+            dano: Nominal damage per target.
+            reglas: Armour recharge and area saturation settings.
+
+        Returns:
+            Units whose health reached zero, already removed from the convoy.
+        """
+        total = dano * min(len(blancos), reglas.impactos_area)
+        escala = reglas.exposicion * PASOS_POR_SEGUNDO
+        if escala:
+            disponible = min(total, self.credito_dano // escala)
+            total = disponible + (total - disponible) // 10
+        base, resto = divmod(total, len(blancos))
+        bajas = []
+        for indice, unidad in enumerate(blancos):
+            impacto = min(unidad.vida, base + (indice < resto))
+            self.credito_dano = max(0, self.credito_dano - impacto * escala)
+            unidad.vida -= impacto
+            if not unidad.vida:
+                self.unidades.remove(unidad)
+                bajas.append(unidad)
+        return bajas
 
     @property
     def vida(self):

@@ -4,6 +4,7 @@ from math import dist
 
 from .entidades import (
     MAQUINAS,
+    PASOS_POR_SEGUNDO,
     TROPAS,
     Ataque,
     Base,
@@ -18,7 +19,7 @@ from .entidades import (
 class Partida:
     """Coordinate the convoy, logistics, engineering, combat and economy."""
 
-    PASO = 0.1
+    PASO = 1 / PASOS_POR_SEGUNDO
 
     def __init__(self, escenario):
         """Initialize a new deployment on an unused scenario."""
@@ -29,7 +30,9 @@ class Partida:
         for tipo in MAQUINAS:
             for _ in range(escenario.cantidades.get(tipo, 0)):
                 enemigos.append(
-                    SoldadoEnemigo(len(enemigos) + 1, tipo, MAQUINAS[tipo][0])
+                    SoldadoEnemigo(
+                        len(enemigos) + 1, tipo, MAQUINAS[tipo][0] * r.blindaje
+                    )
                 )
         self.convoy = Convoy(
             enemigos, escenario.terreno.entrada, sum(u.vida for u in enemigos)
@@ -44,7 +47,7 @@ class Partida:
     @property
     def tiempo(self):
         """Return logical time in seconds."""
-        return self.tick / 10
+        return self.tick / PASOS_POR_SEGUNDO
 
     def presentes(self, lugar):
         """Return all personnel physically present at one site."""
@@ -312,6 +315,7 @@ class Partida:
         c = self.convoy
         tramo = self.e.gm.vertices[c.actual].vecinos[c.siguiente]
         c.progreso = min(1, c.progreso + self.PASO * self.e.velocidad / tramo[2])
+        c.avanzar_blindaje()
         for s in self.defensores(self.posicion):
             if self.tiempo + 1e-8 < s.listo or not c.unidades:
                 continue
@@ -321,11 +325,8 @@ class Partida:
                 if s.tipo == "artillero"
                 else [min(c.unidades, key=lambda u: (u.vida, u.id))]
             )
-            for u in blancos:
-                u.vida -= dano
-                if u.vida <= 0:
-                    self.dinero += MAQUINAS[u.tipo][1]
-                    c.unidades.remove(u)
+            for unidad in c.recibir(blancos, dano, self.e.reglas):
+                self.dinero += MAQUINAS[unidad.tipo][1]
             s.ultimo_ataque = Ataque(
                 self.tiempo, self.e.terreno.sitios[s.lugar]["p"], self.posicion
             )
@@ -338,4 +339,5 @@ class Partida:
             self.fase = "Victoria por resistencia"
         elif c.progreso == 1:
             c.anterior, c.actual = c.actual, c.siguiente
+            c.recorrido.append(c.actual)
             self._navegar()

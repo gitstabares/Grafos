@@ -160,7 +160,7 @@ class Simulacion(TestCase):
         self.assertEqual((p.dinero, len(p.presentes("CG")), p.heli.usos), (0, 1, 4))
 
     def test_blancos_recompensa_y_precedencia(self):
-        p = combate()
+        p = combate(blindaje=1, exposicion=0, impactos_area=1500)
         p.ordenar("comprar", "tirador")
         p.soldados[1].lugar = "A2"
         primera = next(u for u in p.convoy.unidades if u.tipo == "robot")

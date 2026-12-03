@@ -629,12 +629,15 @@
     "vuelos": 4,
     "flota": 2,
     "costo_vuelo": 90,
-    "velocidad_aerea": 6
+    "velocidad_aerea": 6,
+    "blindaje": 3,
+    "exposicion": 300,
+    "impactos_area": 2
   },
   "convoy": {
-    "tanque": 8,
-    "camion": 7,
-    "robot": 12
+    "tanque": 9,
+    "camion": 8,
+    "robot": 13
   },
   "unidades": {
     "infanteria": [

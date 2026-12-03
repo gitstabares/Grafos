@@ -45,13 +45,13 @@ También puedes instalar el proyecto en un entorno virtual de Python 3.13 con `p
 
 | Enemigo | Vida | Recompensa |
 |---|---:|---:|
-| Tanque | 200 | 150 |
-| Camión | 100 | 100 |
-| Robot | 50 | 50 |
+| Tanque | 600 | 150 |
+| Camión | 300 | 100 |
+| Robot | 150 | 50 |
 
 ## Escenarios y guardados JSON
 
-Abre [Estuario](scenarios/estuario.json) para jugar con seis montañas y 18 máquinas, o [Delta](scenarios/delta.json) para jugar con doce montañas y 27 máquinas. Cada archivo contiene la versión, el terreno (semilla, dimensiones, GE, GM, CG, entrada y salida), la tabla de unidades, las cantidades del convoy y los parámetros de las reglas. Las coordenadas se expresan en unidades de mundo y los tiempos en segundos lógicos. La geometría guardada se valida contra la semilla para que el dibujo y las rutas coincidan.
+Abre [Estuario](scenarios/estuario.json) para jugar con seis montañas y 21 máquinas, o [Delta](scenarios/delta.json) para jugar con doce montañas y 30 máquinas. Cada archivo contiene la versión, el terreno (semilla, dimensiones, GE, GM, CG, entrada y salida), la tabla de unidades, las cantidades del convoy y los parámetros de las reglas. Las coordenadas se expresan en unidades de mundo y los tiempos en segundos lógicos. La geometría guardada se valida contra la semilla para que el dibujo y las rutas coincidan.
 
 Un guardado contiene el escenario completo, el paso de reloj, la velocidad y las órdenes aceptadas con su instante. Al cargarlo se reproducen las órdenes hasta ese paso, incluidos viajes, reservas, obras y daños. Los ajustes de sonido y pantalla pertenecen a la sesión. Para cambiar el límite predeterminado de bases de las partidas nuevas, edita `MAX_BASES` en [entidades.py](src/grafos/entidades.py). Los escenarios guardados conservan su propio `reglas.max_bases`.
 
@@ -59,11 +59,11 @@ Un guardado contiene el escenario completo, el paso de reloj, la velocidad y las
 
 El CG ocupa el puesto de montaña más cercano al centro del mapa. Los escenarios nuevos y los dos ejemplos usan el formato 2. Al abrir un JSON de versión 1 se conserva la distribución original para que las órdenes guardadas sigan refiriéndose a las mismas bases y puentes.
 
-En las edificaciones se reproduce **Idle**. Cada ataque confirmado inicia **Attack** o **Shoot**, según la especialidad. El arquero lanza una flecha visible hacia la posición atacada. El daño se aplica en el instante lógico del ataque. A pie se reproduce **Run** mientras se recorre un tramo y **Idle** al quedar detenido. El burro representa la moto y el dragón representa el helicóptero. Los pasajeros se dibujan sobre la montura hasta que desembarcan, incluso en los tramos de redistribución. Cada tipo de enemigo superviviente tiene su figura en movimiento dentro de la formación.
+En las edificaciones se reproduce **Idle**. Cada ataque confirmado inicia **Attack** o **Shoot**, según la especialidad. El arquero lanza una flecha visible hacia la posición atacada. El daño se aplica en el instante lógico del ataque. A pie se reproduce **Run** mientras se recorre un tramo y **Idle** al quedar detenido. El burro representa la moto y el dragón representa el helicóptero. Los pasajeros se dibujan sobre la montura hasta que desembarcan, incluso en los tramos de redistribución. La columna alterna personajes vivos de cada tipo y sigue el cauce incluso al doblar una esquina.
 
 El borde dorado identifica el destino, las tropas seleccionadas y la barra del puente elegido. En preparación también distingue las bases colocadas. Un aro turquesa señala el origen activo. La barra inferior muestra los puntos de vida actuales del convoy sobre su total inicial, incluidos los daños parciales a una máquina.
 
-El menú, las opciones y el tutorial reproducen [Medieval 5](https://opengameart.org/content/medieval-5), de Tozan. La preparación y la partida reproducen [War Theme](https://opengameart.org/content/war-theme), de Spring Spring. Ambas pistas se repiten y respetan el volumen maestro y musical. Para cambiarlas, sustituye `src/grafos/assets/menu.ogg` y `batalla.ogg` por archivos Ogg Vorbis. Las hojas de Tiny Swords se distribuyen en tiras horizontales con celdas de 64 × 64. El burro y el dragón son PNG transparentes de 64 × 64. Véanse los [créditos](src/grafos/assets/CREDITOS.txt).
+El menú, las opciones y el tutorial reproducen [Medieval 5](https://opengameart.org/content/medieval-5), de Tozan. La preparación y la partida reproducen [War Theme](https://opengameart.org/content/war-theme), de Spring Spring. Ambas pistas se repiten y respetan el volumen maestro y musical. Para cambiarlas, sustituye `src/grafos/assets/menu.ogg` y `batalla.ogg` por archivos Ogg Vorbis. Las hojas de Tiny Swords se distribuyen en tiras horizontales con celdas de 128 × 128 y de 256 × 256 para el lancero. El burro y el dragón son PNG transparentes de 64 × 64. Véanse los [créditos](src/grafos/assets/CREDITOS.txt).
 
 ## Arquitectura y bibliotecas
 
@@ -75,6 +75,18 @@ El menú, las opciones y el tutorial reproducen [Medieval 5](https://opengameart
 | Presentación | `main`, `mapa`, `animacion` | `GameManager` procesa eventos y audio. `Mapa` proyecta el terreno y `Animador` selecciona, orienta y reutiliza fotogramas. El tiempo fraccionario entre pasos suaviza los desplazamientos. La pausa congela las animaciones tácticas. |
 
 **Pygame es la única dependencia externa de ejecución.** La biblioteca estándar aporta `dataclasses` para las entidades, `heapq` e `itertools` para las colas de prioridad, `math` para distancias y orientación, `random` y `secrets` para las semillas, `functools` para asociar acciones a controles, y `json`, `pathlib` y `tempfile` para persistencia y recursos. `tkinter` proporciona el selector de archivos cuando está disponible. Las pruebas usan `unittest` y `unittest.mock`.
+
+## Equilibrio, escala y marcha del convoy
+
+| Cambio | Responsabilidad en el código |
+|---|---|
+| Vida y daño | `Reglas`, en el módulo `escenario`, guarda los parámetros de cada partida. `Partida` inicializa las máquinas con su vida base multiplicada por `blindaje` (3). `Convoy.recibir` distribuye cada descarga, descuenta vida y devuelve las bajas. `Partida` paga las recompensas una sola vez. |
+| Escala del cuerpo | Las tiras de Tiny Swords mantienen el mismo centro y la misma escala en todos los estados de cada personaje. `Animador.cuadro` obtiene el ancho de celda de la propia hoja y escala el cuerpo con el arquero como referencia. El lienzo mayor del lancero conserva la lanza extendida. La misma regla se usa al esperar, atacar, caminar y viajar montado. |
+| Longitud y movimiento | Las partidas nuevas empiezan con 6 tanques, 6 camiones y 9 robots. `Convoy.recorrido` registra las intersecciones ya cruzadas. `Animador.columna` muestra hasta siete supervivientes, espaciados 2,7 unidades a lo largo de ese recorrido. Los personajes aparecen por la entrada, giran siguiendo a la cabeza y usan **Run** con fases individuales. La posición táctica para el cálculo del combate sigue siendo la de la formación. |
+
+El artillero conserva su ataque de área. El daño total de una descarga equivale como máximo a dos impactos completos (`impactos_area`) y se distribuye entre los blancos vivos. El blindaje admite daño a una tasa de vida máxima dividida por `exposicion` (300 segundos). Empieza con cinco segundos de margen y acumula hasta un minuto durante los intervalos de poco fuego. Si se supera ese margen, penetra el 10 % del exceso, redondeado hacia abajo. Concentrar tropas y mantener cubierto el siguiente tramo sigue acelerando la eliminación. Los archivos anteriores sin estos parámetros se reproducen con su equilibrio original.
+
+**Calibración a velocidad 1×.** La prueba `test_cincuenta_mapas` juega las semillas 0–49 en mapas de seis montañas mediante órdenes normales. Despliega seis arqueros, gasta las recompensas en refuerzos y reevalúa los traslados cada diez segundos. Obtuvo 10 victorias por eliminación con una mediana de **4:28**, 16 por resistencia y 24 llegadas enemigas. En una segunda pasada, un artillero aislado en el primer puesto dejó supervivientes en los 50 mapas. El resultado depende del terreno y de las órdenes del jugador.
 
 ## Pruebas
 

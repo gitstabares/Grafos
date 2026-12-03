@@ -27,12 +27,7 @@ class GameManager:
     def __init__(self):
         """Start at native resolution and initialize the presentation resources."""
         pg.init()
-        try:
-            import pyautogui
-
-            nativa = tuple(pyautogui.size())
-        except Exception:
-            nativa = pg.display.get_desktop_sizes()[0]
+        nativa = pg.display.get_desktop_sizes()[0]
         self.resoluciones = list(
             dict.fromkeys((nativa, (1280, 720), (1600, 900), (1920, 1080)))
         )
@@ -48,11 +43,10 @@ class GameManager:
         }
         self.vol = [0.8, 0.45, 0.65]
         self.efecto = None
+        self.pista = None
         if pg.mixer.get_init():
             self.efecto = pg.mixer.Sound(ASSETS / "order.ogg")
-            pg.mixer.music.load(ASSETS / "music.ogg")
             self.mezclar()
-            pg.mixer.music.play(-1)
         self.vista = "menu"
         self.activo = True
         self.botones = []
@@ -289,7 +283,17 @@ class GameManager:
         self.texto(
             f"{int(p.tiempo) // 60:02}:{int(p.tiempo) % 60:02} / 05:00", 792, 22, 18
         )
-        self.mapa.dibujar(self.canvas, p, self.fuentes[10], self.destino, self.capas)
+        self.mapa.dibujar(
+            self.canvas,
+            p,
+            self.fuentes[10],
+            self.destino,
+            self.capas,
+            self.ids,
+            self.origen,
+            self.puente,
+            max(0, self.resto),
+        )
         self.boton(
             "Árbol y vigilancia",
             18,
@@ -380,7 +384,7 @@ class GameManager:
                     s.id in self.ids,
                 )
             for i, (k, n) in enumerate(
-                (("pie", "A pie"), ("moto", "Moto"), ("aire", "Vuelo"))
+                (("pie", "A pie"), ("moto", "Burro"), ("aire", "Dragón"))
             ):
                 self.boton(
                     n,
@@ -423,7 +427,12 @@ class GameManager:
                     32,
                     elegido=self.velocidad == v,
                 )
-        self.texto((self.aviso or p.mensaje)[:110], 18, 642, 12, "#f1d89d")
+        vida, maxima = p.convoy.vida, p.convoy.vida_maxima
+        self.texto(f"Vida del convoy   {vida} / {maxima}", 500, 620, 12)
+        pg.draw.rect(self.canvas, "#542e35", (500, 640, 268, 10))
+        pg.draw.rect(self.canvas, "#e67a68", (500, 640, round(268 * vida / maxima), 10))
+        pg.draw.rect(self.canvas, "#efe6c9", (500, 640, 268, 10), 1)
+        self.texto((self.aviso or p.mensaje)[:110], 18, 658, 12, "#f1d89d")
 
     def clic(self, xy):
         """Hit-test rendered controls or the nearest physical map feature."""
@@ -448,6 +457,15 @@ class GameManager:
 
     def dibujar(self):
         """Present one logical canvas with aspect-preserving letterboxing."""
+        partida_visible = self.vista == "juego" or (
+            self.vista == "archivo" and self.escritura
+        )
+        pista = "batalla" if partida_visible else "menu"
+        if self.efecto and self.pista != pista:
+            pg.mixer.music.load(ASSETS / f"{pista}.ogg")
+            self.mezclar()
+            pg.mixer.music.play(-1)
+            self.pista = pista
         self.canvas.fill("#152b26")
         self.botones = []
         if self.vista == "menu":
@@ -480,8 +498,8 @@ class GameManager:
                     "Coloca de una a cinco bases en los puestos de montaña y pulsa Iniciar defensa.",
                     "Compra soldados en CG. Marca los pasajeros, pulsa una base y elige el transporte.",
                     "Para mover tropas entre bases, elige su origen en el mapa y pulsa Usar destino como origen.",
-                    "La moto lleva dos soldados y desgasta puentes. Toca una barra caída para reconstruir.",
-                    "Mantén dos soldados libres en CG para las obras. El vuelo lleva hasta cuatro pasajeros.",
+                    "El burro lleva dos soldados y desgasta puentes. Toca una barra caída para reconstruir.",
+                    "Mantén dos soldados libres en CG para las obras. El dragón lleva hasta cuatro pasajeros.",
                     "Las bases disparan automáticamente. El convoy busca la salida y evita el daño previsto.",
                     "Elimina todas las máquinas o resiste cinco minutos. Puedes guardar incluso durante un vuelo.",
                 )
@@ -532,9 +550,11 @@ class GameManager:
                 self.aviso = f"Orden rechazada: {exc}"
         if self.vista == "juego" and self.partida.fase == "combate":
             self.resto += dt * self.velocidad
-            while self.resto + 1e-9 >= Partida.PASO:
+            while self.resto + 1e-9 >= Partida.PASO and self.partida.fase == "combate":
                 self.resto -= Partida.PASO
                 self.partida.avanzar()
+        elif self.vista == "juego" and self.partida.fase != "preparacion":
+            self.resto = min(0.8, self.resto + dt * self.velocidad)
         self.dibujar()
 
     def ejecutar(self):

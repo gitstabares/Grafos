@@ -5,6 +5,7 @@ from math import dist
 from .entidades import (
     MAQUINAS,
     TROPAS,
+    Ataque,
     Base,
     Convoy,
     Helicoptero,
@@ -30,7 +31,9 @@ class Partida:
                 enemigos.append(
                     SoldadoEnemigo(len(enemigos) + 1, tipo, MAQUINAS[tipo][0])
                 )
-        self.convoy = Convoy(enemigos, escenario.terreno.entrada)
+        self.convoy = Convoy(
+            enemigos, escenario.terreno.entrada, sum(u.vida for u in enemigos)
+        )
         self.heli = Helicoptero(r.vuelos, r.flota, r.velocidad_aerea, r.costo_vuelo)
         self.dinero = r.dinero
         self.tick = 0
@@ -155,7 +158,9 @@ class Partida:
         if len(ruta) < 2:
             return False
         v.siguiente = ruta[1]
-        v.restante = self.e.ge.vertices[v.actual].vecinos[v.siguiente].tiempo(v.modo)
+        v.duracion = v.restante = (
+            self.e.ge.vertices[v.actual].vecinos[v.siguiente].tiempo(v.modo)
+        )
         return True
 
     def _vuelo(self, v, destino):
@@ -165,7 +170,9 @@ class Partida:
         if destino in self.bases:
             self.bases[destino].reservas += v.plazas
         t = self.e.terreno.sitios
-        v.restante = dist(t[v.actual]["p"], t[destino]["p"]) / self.heli.velocidad
+        v.duracion = v.restante = (
+            dist(t[v.actual]["p"], t[destino]["p"]) / self.heli.velocidad
+        )
 
     def _descargar(self, v, n):
         """Transfer reserved passengers into one physical position."""
@@ -319,6 +326,9 @@ class Partida:
                 if u.vida <= 0:
                     self.dinero += MAQUINAS[u.tipo][1]
                     c.unidades.remove(u)
+            s.ultimo_ataque = Ataque(
+                self.tiempo, self.e.terreno.sitios[s.lugar]["p"], self.posicion
+            )
             s.listo = self.tiempo + intervalo
         if not c.unidades:
             self.fase = "Victoria por eliminación"

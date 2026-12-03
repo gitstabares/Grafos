@@ -131,7 +131,7 @@ class Escenario:
     def exportar(self):
         """Serialize both networks, the generation seed and balance parameters."""
         return {
-            "version": 1,
+            "version": self.terreno.version,
             "terreno": self.terreno.exportar(),
             "reglas": asdict(self.reglas),
             "convoy": self.cantidades,
@@ -144,13 +144,11 @@ class Escenario:
         import json
 
         t = datos["terreno"]
-        terreno = Terreno(t["semilla"], t["columnas"], t["filas"])
+        terreno = Terreno(t["semilla"], t["columnas"], t["filas"], datos["version"])
         if datos.get("unidades") != {k: list(v) for k, v in TROPAS.items()}:
             raise ValueError(
                 "Las especialidades deben respetar las reglas del escenario."
             )
-        if datos["version"] != 1 or json.loads(
-            json.dumps(terreno.exportar())
-        ) != json.loads(json.dumps(t)):
+        if json.loads(json.dumps(terreno.exportar())) != json.loads(json.dumps(t)):
             raise ValueError("El terreno y los grafos no coinciden con la semilla.")
         return cls(terreno, Reglas(**datos["reglas"]), datos["convoy"])

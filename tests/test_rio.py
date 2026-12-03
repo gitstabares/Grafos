@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -17,7 +16,7 @@ from grafos.terreno import Terreno
 
 def combate(*sitios, **reglas):
     """Create a reproducible running match with a chosen tower deployment."""
-    p = Partida(Escenario(Terreno(132), Reglas(**reglas)))
+    p = Partida(Escenario(Terreno(132, version=1), Reglas(**reglas)))
     for v in sitios or ("A2",):
         p.ordenar("base", v)
     p.ordenar("inicio")
@@ -177,6 +176,7 @@ class Simulacion(TestCase):
         p.convoy.actual, p.convoy.siguiente = p.e.ruta_inicial[-2:]
         p.convoy.progreso = 1
         p.tick = 2999
+        p.soldados[2].lugar = "A2"
         with patch.object(p, "defensores", return_value=[p.soldados[2]]):
             p.avanzar()
         self.assertEqual(p.fase, "Victoria por eliminación")
@@ -220,8 +220,8 @@ class Interfaz(TestCase):
 
         from grafos.main import GameManager
 
-        with patch.dict(
-            "sys.modules", pyautogui=SimpleNamespace(size=lambda: (1100, 680))
+        with patch.object(
+            pygame.display, "get_desktop_sizes", return_value=[(1100, 680)]
         ):
             g = GameManager()
         self.addCleanup(pygame.quit)

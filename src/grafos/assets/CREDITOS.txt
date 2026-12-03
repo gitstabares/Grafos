@@ -1,9 +1,14 @@
 Edificios, unidades, vegetación y rocas: Tiny Swords (Free Pack), de Pixel Frog.
-Se usaron recortes estáticos del paquete aportado para el proyecto.
+Se usaron recortes y secuencias de animación del paquete aportado para el proyecto.
 https://pixelfrog-assets.itch.io/tiny-swords
 
-Música: Space Echo, distribuida en OpenGameArt bajo CC0.
-https://opengameart.org/content/space-echo
+Burro y dragón: ilustraciones generadas para Río Bastión y adaptadas a 64 × 64.
+
+Menú: Medieval 5 (medievalvillagesquare), de Tozan. CC0.
+https://opengameart.org/content/medieval-5
+
+Partida: War Theme (war theme ver 2), de Spring Spring. CC0.
+https://opengameart.org/content/war-theme
 
 Sonido de interfaz y fuente: Space Shooter Redux, de Kenney, bajo CC0.
 https://opengameart.org/content/space-shooter-redux

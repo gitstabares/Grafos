@@ -9,7 +9,6 @@ authors = [
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "pygame",
-    "pyautogui>=0.9.54",
 ]
 
 [project.scripts]

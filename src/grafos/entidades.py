@@ -11,6 +11,15 @@ MAQUINAS = {"tanque": (200, 150), "camion": (100, 100), "robot": (50, 50)}
 MAX_BASES = 5
 
 
+@dataclass(frozen=True)
+class Ataque:
+    """Record the instant and world coordinates of an actual combat strike."""
+
+    tiempo: float
+    origen: tuple
+    blanco: tuple
+
+
 @dataclass
 class Soldado:
     """Represent a defender at a vertex, in transit or assigned to a repair."""
@@ -20,6 +29,7 @@ class Soldado:
     lugar: str | None = "CG"
     listo: float = 0
     ocupado: bool = False
+    ultimo_ataque: Ataque | None = None
 
 
 @dataclass
@@ -70,6 +80,7 @@ class Traslado:
     siguiente: str | None = None
     restante: float = 0
     plazas: int = 0
+    duracion: float = 0
 
 
 @dataclass
@@ -88,7 +99,13 @@ class Convoy:
 
     unidades: list
     actual: str
+    vida_maxima: int
     anterior: str | None = None
     siguiente: str | None = None
     progreso: float = 0
     ruta: list = field(default_factory=list)
+
+    @property
+    def vida(self):
+        """Return the hit points remaining across the surviving formation."""
+        return sum(u.vida for u in self.unidades)

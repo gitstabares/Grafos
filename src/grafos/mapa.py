@@ -5,7 +5,8 @@ from random import Random
 
 import pygame as pg
 
-from .entidades import MAQUINAS, TROPAS
+from .animacion import Animador
+from .entidades import MAQUINAS
 
 ASSETS = Path(__file__).with_name("assets")
 
@@ -19,6 +20,7 @@ class Atlas:
             p.stem: pg.image.load(p).convert_alpha() for p in ASSETS.glob("*.png")
         }
         self.cache = {}
+        self.animador = Animador(ASSETS / "animaciones", self)
 
     def icono(self, nombre, alto):
         """Return an aspect-preserving nearest-neighbor scaled icon."""
@@ -90,9 +92,11 @@ class Mapa:
             round(self.rect.y + p[1] * self.rect.h / 80),
         )
 
-    def dibujar(self, s, p, letra, seleccion, capas):
+    def dibujar(self, s, p, letra, seleccion, capas, ids, origen, puente, fraccion):
         """Draw bridges, health, tower occupants, river vertices and the formation."""
         s.blit(pg.transform.scale(self.fondo, self.rect.size), self.rect)
+        reloj = p.tiempo + fraccion
+        animador = self.atlas.animador
         t = self.t
         arbol = {frozenset(ab) for ab in p.e.arbol}
         vistos = set().union(*(p.e.vigilancia[v] for v in p.bases))
@@ -124,7 +128,11 @@ class Mapa:
                     2,
                 )
             if e.maxima:
+                if puente == f"{a}/{b}":
+                    pg.draw.line(s, "#ffdc72", pa, pb, 3)
                 x, y = round((pa[0] + pb[0]) / 2), round((pa[1] + pb[1]) / 2) - 8
+                if puente == f"{a}/{b}":
+                    pg.draw.rect(s, "#ffdf76", (x - 15, y - 3, 30, 11), 2)
                 pg.draw.rect(s, "#242e2b", (x - 12, y, 24, 5))
                 pg.draw.rect(
                     s, "#99d986", (x - 11, y + 1, round(22 * e.vida / e.maxima), 3)
@@ -143,28 +151,37 @@ class Mapa:
                 "cuartel" if v == "CG" else "base" if usado else "puesto",
                 32 if usado else 20,
             )
-            if v == seleccion:
-                pg.draw.circle(s, "#ffd57f", xy, 20, 2)
-            s.blit(img, img.get_rect(center=xy))
+            desplegado = p.fase == "preparacion" and v in p.bases
+            if v == origen and p.fase == "combate":
+                pg.draw.circle(s, "#84e7ef", xy, 22, 2)
+            animador.colocar(s, img, xy, v == seleccion or desplegado)
             txt = letra.render(v, True, "white", "#304435")
             s.blit(txt, txt.get_rect(midtop=(xy[0], xy[1] + 14)))
-            tropa = p.presentes(v)
-            if tropa:
-                x = xy[0] - 18
-                for k in TROPAS:
-                    n = sum(u.tipo == k for u in tropa)
-                    if n:
-                        s.blit(self.atlas.icono(k, 16), (x, xy[1] - 29))
-                        s.blit(
-                            letra.render(str(n), True, "white", "#20362c"),
-                            (x + 12, xy[1] - 27),
-                        )
-                        x += 24
+            animador.guarnicion(s, p.presentes(v), xy, reloj, ids, letra)
+        for viaje in p.viajes:
+            animador.traslado(
+                s,
+                viaje,
+                p.soldados,
+                self.puntos,
+                reloj,
+                fraccion if p.fase == "combate" else 0,
+            )
         if p.fase != "preparacion":
             x, y = self.proyectar(p.posicion)
-            vivos = [k for k in MAQUINAS if any(u.tipo == k for u in p.convoy.unidades)]
-            for i, k in enumerate(vivos):
-                img = self.atlas.icono(k, 22)
-                s.blit(
-                    img, img.get_rect(center=(x + 14 * (i - (len(vivos) - 1) / 2), y))
+            vivos = {u.tipo for u in p.convoy.unidades}
+            tipos = [k for k in MAQUINAS if k in vivos]
+            izquierda = (
+                self.t.rios[p.convoy.siguiente or p.convoy.actual][0]
+                < self.t.rios[p.convoy.actual][0]
+            )
+            for i, k in enumerate(tipos):
+                img = animador.cuadro(
+                    k,
+                    "run" if p.fase == "combate" else "idle",
+                    reloj + i * 0.2,
+                    27,
+                    izquierda,
                 )
+                animador.colocar(s, img, (x + 16 * (i - (len(tipos) - 1) / 2), y))
+        animador.flechas(s, p.soldados.values(), self.proyectar, reloj)

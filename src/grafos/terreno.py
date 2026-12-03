@@ -7,10 +7,13 @@ from random import Random
 class Terreno:
     """Build mountain polygons bounded by the same segments used by the convoy."""
 
-    def __init__(self, semilla, columnas=3, filas=2):
+    def __init__(self, semilla, columnas=3, filas=2, version=2):
         """Generate a jittered planar grid with mountain sites inside each face."""
         if type(semilla) is not int or not (2 <= columnas <= 5 and 2 <= filas <= 4):
             raise ValueError("Dimensiones o semilla inválidas")
+        if version not in (1, 2):
+            raise ValueError("Versión de escenario desconocida")
+        self.version = version
         self.semilla = semilla
         self.columnas, self.filas = columnas, filas
         azar = Random(semilla)
@@ -64,6 +67,19 @@ class Terreno:
                     self.caminos.append((self.sitio(i - 1, 1), self.sitio(i, 0)))
                 if y:
                     self.caminos.append((self.sitio(i - columnas, 1), self.sitio(i, 0)))
+
+        if version == 2:
+            central = min(
+                self.sitios, key=lambda v: (dist(self.sitios[v]["p"], (60, 40)), v)
+            )
+            if central != "CG":
+                nombres = {"CG": "A1", central: "CG"}
+                self.sitios = {
+                    nombres.get(v, v): datos for v, datos in self.sitios.items()
+                }
+                self.caminos = [
+                    (nombres.get(a, a), nombres.get(b, b)) for a, b in self.caminos
+                ]
 
     @staticmethod
     def nudo(x, y):

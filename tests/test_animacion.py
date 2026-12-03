@@ -51,7 +51,12 @@ class Presentacion(TestCase):
             self.assertEqual(self.g.atlas.originales[tipo].get_size(), (64, 64))
         for serie in self.anim.secuencias.values():
             self.assertGreater(len(serie), 1)
-            self.assertTrue(all(f.get_size() == (64, 64) for f in serie))
+            self.assertTrue(
+                all(
+                    f.get_width() == f.get_height() and f.get_height() in (128, 256)
+                    for f in serie
+                )
+            )
         self.g.ir("juego")
         self.g.velocidad = 0
         self.g.frame(0.65, [])
@@ -105,3 +110,31 @@ class Presentacion(TestCase):
                 self.g.canvas, [s], (60, 60), p.tiempo + 1, [], self.g.fuentes[10]
             )
             self.assertEqual(frame.call_args.args[1], "idle")
+
+    def test_lancero_y_columna_en_una_curva(self):
+        """Keep the lancer body readable and march around a river junction."""
+        import pygame
+
+        arquero = self.anim.cuadro("tirador", "idle", 0, 32).get_bounding_rect()
+        lancero = self.anim.cuadro("artillero", "idle", 0, 32)
+        cuerpo = lancero.subsurface(
+            lancero.get_rect().inflate(
+                -lancero.get_width() // 2, -lancero.get_height() // 2
+            )
+        ).get_bounding_rect()
+        self.assertGreaterEqual(cuerpo.width, 0.70 * arquero.width)
+        p = self.p
+        c = p.convoy
+        c.recorrido = ["R0-0", "R1-0"]
+        c.actual, c.siguiente = "R1-0", "R1-1"
+        c.progreso = 0.15
+        with (
+            patch.object(self.anim, "colocar") as dibuja,
+            patch.object(self.anim, "cuadro", wraps=self.anim.cuadro) as cuadros,
+        ):
+            self.anim.columna(self.g.canvas, p, self.g.mapa.proyectar, 4, 0.03)
+        puntos = [call.args[2] for call in dibuja.call_args_list]
+        self.assertEqual(len(set(puntos)), 7)
+        self.assertLess(puntos[-1][0], puntos[0][0])
+        self.assertLess(puntos[-1][1], puntos[0][1])
+        self.assertTrue(all(call.args[1] == "run" for call in cuadros.call_args_list))

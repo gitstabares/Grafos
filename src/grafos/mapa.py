@@ -6,7 +6,6 @@ from random import Random
 import pygame as pg
 
 from .animacion import Animador
-from .entidades import MAQUINAS
 
 ASSETS = Path(__file__).with_name("assets")
 
@@ -168,20 +167,5 @@ class Mapa:
                 fraccion if p.fase == "combate" else 0,
             )
         if p.fase != "preparacion":
-            x, y = self.proyectar(p.posicion)
-            vivos = {u.tipo for u in p.convoy.unidades}
-            tipos = [k for k in MAQUINAS if k in vivos]
-            izquierda = (
-                self.t.rios[p.convoy.siguiente or p.convoy.actual][0]
-                < self.t.rios[p.convoy.actual][0]
-            )
-            for i, k in enumerate(tipos):
-                img = animador.cuadro(
-                    k,
-                    "run" if p.fase == "combate" else "idle",
-                    reloj + i * 0.2,
-                    27,
-                    izquierda,
-                )
-                animador.colocar(s, img, (x + 16 * (i - (len(tipos) - 1) / 2), y))
+            animador.columna(s, p, self.proyectar, reloj, fraccion)
         animador.flechas(s, p.soldados.values(), self.proyectar, reloj)

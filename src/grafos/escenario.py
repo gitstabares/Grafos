@@ -14,6 +14,9 @@ class Reglas:
 
     max_bases: int = MAX_BASES
     dinero: int = 1800
+    blindaje: int = 3
+    exposicion: int = 300
+    impactos_area: int = 2
     alpha: float = 0.045
     beta: float = 0.04
     referencia: float = 15
@@ -31,12 +34,26 @@ class Reglas:
         for k, v in asdict(self).items():
             if type(v) not in (int, float) or not isfinite(v) or v < 0:
                 raise ValueError(f"Parámetro inválido: {k}")
-            if k not in ("dinero", "alpha", "beta", "costo_vuelo", "vuelos") and v == 0:
+            if (
+                k
+                not in (
+                    "dinero",
+                    "alpha",
+                    "beta",
+                    "costo_vuelo",
+                    "vuelos",
+                    "exposicion",
+                )
+                and v == 0
+            ):
                 raise ValueError(f"{k} debe ser positivo")
         for k in (
             "max_bases",
             "dinero",
             "resistencia",
+            "blindaje",
+            "exposicion",
+            "impactos_area",
             "obreros",
             "vuelos",
             "flota",
@@ -57,7 +74,7 @@ class Escenario:
         self.cantidades = dict(
             cantidades
             if cantidades is not None
-            else {"tanque": 5, "camion": 5, "robot": 8}
+            else {"tanque": 6, "camion": 6, "robot": 9}
         )
         if (
             not self.cantidades
@@ -151,4 +168,10 @@ class Escenario:
             )
         if json.loads(json.dumps(terreno.exportar())) != json.loads(json.dumps(t)):
             raise ValueError("El terreno y los grafos no coinciden con la semilla.")
-        return cls(terreno, Reglas(**datos["reglas"]), datos["convoy"])
+        reglas = {
+            "blindaje": 1,
+            "exposicion": 0,
+            "impactos_area": 1500,
+            **datos["reglas"],
+        }
+        return cls(terreno, Reglas(**reglas), datos["convoy"])

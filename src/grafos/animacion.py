@@ -1,5 +1,6 @@
 """Presentation of combat strikes and movement on the shared map projection."""
 
+from itertools import islice, zip_longest
 from math import atan2, degrees
 
 import pygame as pg
@@ -9,14 +10,16 @@ class Animador:
     """Cache animation frames and draw units from read-only simulation state."""
 
     def __init__(self, carpeta, atlas):
-        """Slice each horizontal strip into aligned 64-pixel animation cells."""
+        """Slice each horizontal strip into aligned square animation cells."""
         self.atlas = atlas
         self.secuencias = {}
         self.cache = {}
         for archivo in carpeta.glob("*.png"):
             hoja = pg.image.load(archivo).convert_alpha()
+            lado = hoja.get_height()
             self.secuencias[archivo.stem] = [
-                hoja.subsurface((x, 0, 64, 64)) for x in range(0, hoja.get_width(), 64)
+                hoja.subsurface((x, 0, lado, lado))
+                for x in range(0, hoja.get_width(), lado)
             ]
 
     def cuadro(self, tipo, estado, fase, tam, izquierda=False):
@@ -26,7 +29,7 @@ class Animador:
             tipo: Unit specialty or convoy type.
             estado: Animation name (idle, run or ataque).
             fase: Fractional cycle position; integer cycles wrap.
-            tam: Destination cell size in pixels.
+            tam: Reference body height in screen pixels.
             izquierda: Whether to face left.
 
         Returns:
@@ -37,7 +40,9 @@ class Animador:
         indice = min(int((fase % 1) * len(serie)), len(serie) - 1)
         clave = nombre, indice, tam, izquierda
         if clave not in self.cache:
-            frame = pg.transform.scale(serie[indice], (tam, tam))
+            escala = 1.30 if tipo == "camion" else 1.06
+            lado = round(tam * serie[indice].get_height() / 64 * escala)
+            frame = pg.transform.scale(serie[indice], (lado, lado))
             self.cache[clave] = pg.transform.flip(frame, izquierda, False)
         return self.cache[clave]
 
@@ -107,6 +112,40 @@ class Animador:
             )
             pos = centro + ((i - (len(viaje.ids) - 1) / 2) * 8, -12 if montado else 0)
             self.colocar(canvas, img, pos)
+
+    def columna(self, canvas, partida, proyectar, reloj, fraccion):
+        """Trace seven visible marchers back along the already navigated river."""
+        convoy = partida.convoy
+        grupos = {}
+        for unidad in convoy.unidades:
+            grupos.setdefault(unidad.tipo, []).append(unidad)
+        filas = zip_longest(*grupos.values())
+        visibles = islice((u for fila in filas for u in fila if u is not None), 7)
+        terreno = partida.e.terreno
+        camino = [pg.Vector2(terreno.rios[k]) for k in convoy.recorrido]
+        cabeza = pg.Vector2(partida.posicion)
+        hacia = pg.Vector2(terreno.rios[convoy.siguiente or convoy.actual])
+        if partida.fase == "combate" and cabeza != hacia:
+            cabeza = cabeza.move_towards(hacia, partida.e.velocidad * fraccion)
+        camino.append(cabeza)
+        tramos = list(zip(camino[-2::-1], camino[:0:-1]))
+        for i, unidad in enumerate(visibles):
+            distancia = i * 2.7
+            for inicio, fin in tramos:
+                largo = inicio.distance_to(fin)
+                if distancia <= largo:
+                    punto = fin.lerp(inicio, distancia / largo) if largo else fin
+                    marcha = partida.fase == "combate"
+                    frame = self.cuadro(
+                        unidad.tipo,
+                        "run" if marcha else "idle",
+                        reloj * 1.55 + unidad.id * 0.19,
+                        23,
+                        fin.x < inicio.x,
+                    )
+                    self.colocar(canvas, frame, proyectar(punto))
+                    break
+                distancia -= largo
 
     def flechas(self, canvas, soldados, proyectar, reloj):
         """Animate one Arrow asset for each recent confirmed archer shot."""
